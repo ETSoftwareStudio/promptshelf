@@ -13,6 +13,7 @@ pub mod service;
 pub mod settings;
 pub mod team;
 pub mod tips;
+pub mod updates;
 pub mod views;
 mod windows;
 pub mod writes;

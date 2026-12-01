@@ -55,6 +55,15 @@
       "desktop": {
         "schemes": ["promptshelf"]
       }
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZEMDUxOTM0MjdGNjM2REIKUldUYk52WW5OQmtGYlVEZThjWXVCK3NhcDFORFBrTUdNUWRXWGZsYmF1elJEZ0tHcWF1VWR0SVcK",
+      "endpoints": [
+        "https://github.com/ETSoftwareStudio/promptshelf/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   },
   "bundle": {
