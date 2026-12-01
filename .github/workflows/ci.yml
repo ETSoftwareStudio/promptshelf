@@ -82,6 +82,7 @@ jobs:
         with:
           node-version: 24
       - run: node --test "npm/promptshelf/test/*.test.js"
+      - run: node --test "packaging/updater/*.test.mjs"
 
   raycast:
     runs-on: ubuntu-latest
