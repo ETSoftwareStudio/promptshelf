@@ -29,45 +29,57 @@ fn the_hint_follows_the_install() {
     let hint = |p: &str| upgrade_hint(Path::new(p));
     assert_eq!(
         hint("/opt/homebrew/Cellar/promptshelf/0.5.0/bin/shelf"),
-        "Update with: brew upgrade promptshelf"
+        "To upgrade, run: brew upgrade promptshelf"
     );
     assert_eq!(
         hint("/home/linuxbrew/.linuxbrew/Cellar/promptshelf/0.5.0/bin/shelf"),
-        "Update with: brew upgrade promptshelf"
+        "To upgrade, run: brew upgrade promptshelf"
     );
     assert_eq!(
         hint("/Users/a/Library/Caches/promptshelf/0.5.0/aarch64-apple-darwin/shelf"),
-        "Update with: npm install -g promptshelf-cli@latest"
+        "To upgrade, run: npm install -g promptshelf-cli@latest"
     );
     assert_eq!(
         hint(r"C:\Users\a\AppData\Local\promptshelf\0.5.0\x86_64-pc-windows-msvc\shelf.exe"),
-        "Update with: npm install -g promptshelf-cli@latest"
+        "To upgrade, run: npm install -g promptshelf-cli@latest"
     );
     assert_eq!(
         hint("/Users/a/.cargo/bin/shelf"),
-        "Update with: cargo install promptshelf"
+        "To upgrade, run: cargo install promptshelf"
     );
     assert_eq!(
         hint("/Applications/PromptShelf.app/Contents/MacOS/promptshelf-desktop"),
-        "Update the PromptShelf app: Check for Updates in its menu."
+        "To upgrade, open PromptShelf and choose Check for Updates."
     );
     assert_eq!(
         hint("/usr/bin/promptshelf-desktop"),
-        "Update the PromptShelf app: Check for Updates in its menu."
+        "To upgrade, open PromptShelf and choose Check for Updates."
     );
     assert_eq!(
         hint("/usr/local/bin/shelf"),
-        format!("Download it from {RELEASES}")
+        "To upgrade, download it from the release page:"
     );
 }
 
 #[test]
-fn the_message_names_both_versions() {
-    let m = message("v9.0.0", Path::new("/Users/a/.cargo/bin/shelf"));
+fn the_message_follows_ghs_layout() {
+    let m = message("v9.0.0", Path::new("/Users/a/.cargo/bin/shelf"), false);
     assert_eq!(
         m,
-        format!("shelf 9.0.0 is out (you have {VERSION}). Update with: cargo install promptshelf")
+        format!(
+            "\nA new release of shelf is available: {VERSION} → 9.0.0\n\
+             To upgrade, run: cargo install promptshelf\n\
+             https://github.com/ETSoftwareStudio/promptshelf/releases/tag/v9.0.0\n"
+        )
     );
+}
+
+#[test]
+fn color_paints_the_lines_and_no_color_does_not() {
+    let painted = message("9.0.0", Path::new("/usr/local/bin/shelf"), true);
+    assert!(painted.contains("\x1b[33mA new release of shelf is available:\x1b[0m"));
+    assert!(painted.contains("\x1b[36m9.0.0\x1b[0m"));
+    assert!(!message("9.0.0", Path::new("/usr/local/bin/shelf"), false).contains('\x1b'));
 }
 
 #[test]

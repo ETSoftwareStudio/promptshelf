@@ -20,7 +20,7 @@ use promptshelf_core::config;
 /// Turns the check and the notice off.
 pub const OFF_ENV: &str = "SHELF_NO_UPDATE_CHECK";
 const URL: &str = "https://api.github.com/repos/ETSoftwareStudio/promptshelf/releases/latest";
-const RELEASES: &str = "https://github.com/ETSoftwareStudio/promptshelf/releases/latest";
+const RELEASE_TAG: &str = "https://github.com/ETSoftwareStudio/promptshelf/releases/tag/";
 const DAY: Duration = Duration::from_secs(86_400);
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -39,7 +39,8 @@ pub fn notify(json: bool, agent: bool) {
         let exe = std::env::current_exe()
             .and_then(|p| p.canonicalize())
             .unwrap_or_default();
-        eprintln!("{}", message(&latest, &exe));
+        let color = std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
+        eprint!("{}", message(&latest, &exe, color));
     }
     if stale(&cache, SystemTime::now()) {
         refresh(&cache);
@@ -55,12 +56,30 @@ fn cache_path() -> PathBuf {
     config::state_dir().join("latest-release.json")
 }
 
-/// The notice, for example `shelf 0.6.0 is out (you have 0.5.0). Update with: brew upgrade promptshelf`.
-pub fn message(latest: &str, exe: &Path) -> String {
-    let latest = latest.trim_start_matches('v');
+/// The notice, after a blank line, in the layout `gh` uses:
+///
+/// ```text
+/// A new release of shelf is available: 0.5.0 → 0.6.0
+/// To upgrade, run: brew upgrade promptshelf
+/// https://github.com/ETSoftwareStudio/promptshelf/releases/tag/v0.6.0
+/// ```
+///
+/// `color` adds yellow and cyan, as `gh` does. `NO_COLOR` turns it off.
+pub fn message(latest: &str, exe: &Path, color: bool) -> String {
+    let tag = format!("v{}", latest.trim_start_matches('v'));
+    let paint = |code: &str, text: &str| {
+        if color {
+            format!("\x1b[{code}m{text}\x1b[0m")
+        } else {
+            text.to_string()
+        }
+    };
+    let versions = format!("{} → {}", paint("36", VERSION), paint("36", &tag[1..]));
     format!(
-        "shelf {latest} is out (you have {VERSION}). {}",
-        upgrade_hint(exe)
+        "\n{} {versions}\n{}\n{}\n",
+        paint("33", "A new release of shelf is available:"),
+        upgrade_hint(exe),
+        paint("33", &format!("{RELEASE_TAG}{tag}")),
     )
 }
 
@@ -72,17 +91,17 @@ pub fn upgrade_hint(exe: &Path) -> String {
         .windows(3)
         .any(|w| w[0] == "promptshelf" && version_of(w[1]).is_some() && w[2].contains('-'));
     if path.contains("/Cellar/") || path.contains("/linuxbrew/") {
-        "Update with: brew upgrade promptshelf".into()
+        "To upgrade, run: brew upgrade promptshelf".into()
     } else if npm {
-        "Update with: npm install -g promptshelf-cli@latest".into()
+        "To upgrade, run: npm install -g promptshelf-cli@latest".into()
     } else if path.contains("/.cargo/bin/") {
-        "Update with: cargo install promptshelf".into()
+        "To upgrade, run: cargo install promptshelf".into()
     } else if path.contains(".app/Contents/MacOS/")
         || exe.file_stem().is_some_and(|n| n == "promptshelf-desktop")
     {
-        "Update the PromptShelf app: Check for Updates in its menu.".into()
+        "To upgrade, open PromptShelf and choose Check for Updates.".into()
     } else {
-        format!("Download it from {RELEASES}")
+        "To upgrade, download it from the release page:".into()
     }
 }
 
