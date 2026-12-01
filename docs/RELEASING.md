@@ -10,6 +10,7 @@ Releases use [release-please](https://github.com/googleapis/release-please). Com
    - builds `shelf` for macOS (Apple silicon and Intel), Linux (x86_64, static musl) and Windows (x86_64);
    - builds the desktop app installers with `app-bundles.yml`: a universal macOS `.dmg`, a Windows `.exe` and `.msi`, and a Linux `.AppImage` and `.deb`;
    - uploads each archive and installer with its SHA-256, and `checksums.txt`;
+   - writes `latest.json` from the installers' `.sig` files and uploads it. The desktop app reads `releases/latest/download/latest.json` to find updates;
    - publishes to crates.io and npm, and updates the Homebrew tap, when the repository variable `PUBLISH` is `true`. The tap gets the `promptshelf` formula and the `promptshelf-app` cask.
 
 When the app installers fail, the CLI still publishes, and the tap keeps its old cask. A pull request that changes `app-bundles.yml` or `tauri.conf.json` builds the installers as a dry run. Download them from the run's artifacts to try them.
@@ -59,6 +60,31 @@ The macOS app needs these secrets to sign and notarise:
 | `APPLE_API_KEY_P8` | The App Store Connect API key: the text of the `.p8` file |
 | `APPLE_API_KEY_ID` | The ID of that key |
 | `APPLE_API_ISSUER` | The issuer ID from App Store Connect → Users and Access → Integrations |
+
+### The updater key
+The desktop app installs an update only when its signature matches the public key in `app/src-tauri/tauri.conf.json` (`plugins.updater.pubkey`). The release signs each installer with the private key:
+
+| Secret | Value |
+| --- | --- |
+| `TAURI_SIGNING_PRIVATE_KEY` | The private key: the text of the `.key` file that `tauri signer generate` writes |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The password of that key |
+
+Without the key, the release fails at the app installers. Pull request dry runs build without update files when the key is missing.
+
+Keep a copy of the private key and its password in the studio's password manager. If the key is lost, released apps can not update again: each person must download the next version by hand.
+
+To change the key:
+1. Run `vp exec tauri signer generate -w ~/.tauri/promptshelf-updater.key` in `app/`.
+2. Put the new public key in `tauri.conf.json`.
+3. Set both secrets to the new values.
+
+Apps that have the old public key reject updates signed with the new key. Ship the new public key in a release signed with the old key first.
+
+### Updates
+- **Platforms** — `latest.json` names each installer by kind: `darwin-*` for the macOS `.app.tar.gz`, `windows-x86_64-nsis` and `-msi`, `linux-x86_64-appimage` and `-deb`. An app updates with the same kind of installer it came from. `packaging/updater/latest-json.mjs` writes the file.
+- **A missing platform** — When one installer fails, `latest.json` leaves it out. Apps on that system find no update until the next release.
+- **Homebrew** — The cask says `auto_updates true`, so `brew upgrade` leaves an app that updated itself alone.
+- **`shelf`** — The CLI reads `tag_name` of the latest GitHub release. It needs no file in the release.
 
 ## Before the first public release
 Do these in order. Each one is hard to undo, so a person does them.
