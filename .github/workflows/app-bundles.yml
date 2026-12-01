@@ -10,7 +10,12 @@ name: App installers
 # missing. Without `sign`, the app gets an ad-hoc signature
 # (bundle.macOS.signingIdentity "-"). To test signing on a branch, start this
 # workflow by hand with `sign` on. The Windows and Linux installers are not
-# signed.
+# signed by Apple or Microsoft.
+#
+# With the updater key (TAURI_SIGNING_PRIVATE_KEY), every installer also gets
+# a .sig file, and the macOS app gets an .app.tar.gz for the updater. The
+# release workflow writes latest.json from them. A release fails without the
+# key; other runs build without update files.
 
 on:
   workflow_call:
@@ -35,6 +40,10 @@ on:
       APPLE_API_KEY_ID:
         required: false
       APPLE_API_ISSUER:
+        required: false
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: false
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
         required: false
   workflow_dispatch:
     inputs:
@@ -64,7 +73,7 @@ jobs:
           - os: macos
             runs-on: macos-latest
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
-            args: --target universal-apple-darwin --bundles dmg
+            args: --target universal-apple-darwin --bundles app,dmg
           - os: windows
             runs-on: windows-latest
             rust-targets: ""
@@ -112,7 +121,17 @@ jobs:
           APPLE_API_KEY_P8: ${{ inputs.sign && secrets.APPLE_API_KEY_P8 || '' }}
           APPLE_API_KEY_ID: ${{ inputs.sign && secrets.APPLE_API_KEY_ID || '' }}
           APPLE_API_ISSUER: ${{ inputs.sign && secrets.APPLE_API_ISSUER || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          RELEASE: ${{ inputs.tag != '' }}
         run: |
+          updater=()
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            updater=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          elif [ "$RELEASE" = true ]; then
+            echo "::error::The secret TAURI_SIGNING_PRIVATE_KEY is missing, so the release has no updates."
+            exit 1
+          fi
           if [ "$SIGN_MAC" = true ]; then
             for name in MAC_CERTIFICATE MAC_CERTIFICATE_PASSWORD MAC_SIGNING_IDENTITY \
               APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER; do
@@ -131,7 +150,7 @@ jobs:
           else
             unset APPLE_API_KEY_ID APPLE_API_ISSUER
           fi
-          vp exec tauri build ${{ matrix.args }}
+          vp exec tauri build ${{ matrix.args }} "${updater[@]}"
           rm -f "$RUNNER_TEMP/apple-api-key.p8"
       # Tauri notarises the app, but not the disk image around it. Gatekeeper rejects an
       # unnotarised disk image that a browser downloaded.
@@ -156,22 +175,49 @@ jobs:
           done
           rm -f "$key"
       - name: Name the installers
+        env:
+          UPDATER: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' && 'yes' || '' }}
         run: |
           out="app/src-tauri/target"
           v="$TAG"
           mkdir dist
+          # Copies the one file that matches and, when the updater key signed it, its .sig.
+          put() {
+            local name="$1"
+            shift
+            if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+              echo "::error::Expected one file for $name, found: $*"
+              exit 1
+            fi
+            cp "$1" "dist/$name"
+            if [ -f "$1.sig" ]; then cp "$1.sig" "dist/$name.sig"; fi
+          }
           case "${{ matrix.os }}" in
             macos)
-              cp "$out"/universal-apple-darwin/release/bundle/dmg/*.dmg "dist/PromptShelf-$v-macos-universal.dmg" ;;
+              mac="$out/universal-apple-darwin/release/bundle"
+              put "PromptShelf-$v-macos-universal.dmg" "$mac"/dmg/*.dmg
+              if [ -n "$UPDATER" ]; then
+                put "PromptShelf-$v-macos-universal.app.tar.gz" "$mac"/macos/*.app.tar.gz
+              fi ;;
             windows)
-              cp "$out"/release/bundle/nsis/*-setup.exe "dist/PromptShelf-$v-windows-x64-setup.exe"
-              cp "$out"/release/bundle/msi/*.msi "dist/PromptShelf-$v-windows-x64.msi" ;;
+              put "PromptShelf-$v-windows-x64-setup.exe" "$out"/release/bundle/nsis/*-setup.exe
+              put "PromptShelf-$v-windows-x64.msi" "$out"/release/bundle/msi/*.msi ;;
             linux)
-              cp "$out"/release/bundle/appimage/*.AppImage "dist/PromptShelf-$v-linux-x86_64.AppImage"
-              cp "$out"/release/bundle/deb/*.deb "dist/PromptShelf-$v-linux-amd64.deb" ;;
+              put "PromptShelf-$v-linux-x86_64.AppImage" "$out"/release/bundle/appimage/*.AppImage
+              put "PromptShelf-$v-linux-amd64.deb" "$out"/release/bundle/deb/*.deb ;;
           esac
+          if [ -n "$UPDATER" ]; then
+            for f in dist/*; do
+              case "$f" in *.sig | *.dmg) continue ;; esac
+              if [ ! -f "$f.sig" ]; then
+                echo "::error::The updater key did not sign $f."
+                exit 1
+              fi
+            done
+          fi
           cd dist
           for f in *; do
+            case "$f" in *.sig) continue ;; esac
             if command -v sha256sum >/dev/null; then
               sha256sum "$f" > "$f.sha256"
             else

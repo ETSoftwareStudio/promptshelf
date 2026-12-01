@@ -58,3 +58,13 @@ export function proposalLabel(p: { status: string; number?: number | null; unsen
       return { chip: n, tone: "blue", text: `Waiting for review${more}` };
   }
 }
+
+/** Unix seconds as "just now", "5 minutes ago", "3 hours ago" or "2 days ago". */
+export function ago(seconds: number, now = Date.now() / 1000): string {
+  const s = Math.max(0, now - seconds);
+  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"} ago`;
+  if (s < 60) return "just now";
+  if (s < 3600) return unit(Math.floor(s / 60), "minute");
+  if (s < 86_400) return unit(Math.floor(s / 3600), "hour");
+  return unit(Math.floor(s / 86_400), "day");
+}

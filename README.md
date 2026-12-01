@@ -23,6 +23,7 @@ Each blank shows where its value comes from. Rose means the model fills it from 
 - **Desktop app** — macOS, Windows and Linux, with a tray panel and a global shortcut. Everything works from the app: set up, add team libraries, sync, propose changes and connect agents, with no terminal.
 - **Agents** — A Claude Code skill, and `shelf mcp` for apps with no shell.
 - **Sync and sharing** — Plain git. No server, no account, no telemetry.
+- **Updates** — The desktop app finds a new version, downloads it and asks before it installs it. `shelf` prints a short notice when a new version is out.
 
 The tray panel opens with a global shortcut and fills a prompt without leaving your app.
 
@@ -68,6 +69,12 @@ brew install --cask etsoftwarestudio/tap/promptshelf-app   # macOS
 Installers for macOS (`.dmg`), Windows (`.exe` and `.msi`) and Linux (`.AppImage` and `.deb`) are on the [releases page](https://github.com/ETSoftwareStudio/promptshelf/releases/latest).
 
 The macOS app is signed with a Developer ID and notarised by Apple. The Windows installers are not signed yet, so the first launch shows "Windows protected your PC". Click More info, then Run anyway.
+
+### Updates
+- **Desktop app** — The app looks for a new version soon after it starts, then every six hours. It downloads the update and checks its signature. Then a card in the sidebar and the tray menu offer Restart to Update. Nothing installs until you click it. Settings → About has Check Now and a switch for automatic checks.
+- **`shelf`** — Once a day, `shelf` asks GitHub for the newest version in the background. When one is out, it prints a short notice after the command, like `gh` does, with the command that updates it, such as `brew upgrade promptshelf`. It prints the notice only at a terminal: agents, scripts, `--json` and CI never see it. Set `SHELF_NO_UPDATE_CHECK=1` to turn it off.
+
+Both ask GitHub for the newest release, and send nothing about you or your prompts.
 
 ## Use
 ```sh

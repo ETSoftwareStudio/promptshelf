@@ -29,6 +29,9 @@ cask "promptshelf-app" do
   desc "Local-first prompt library"
   homepage "https://github.com/ETSoftwareStudio/promptshelf"
 
+  # The app updates itself (Settings → About), so brew does not replace it.
+  auto_updates true
+
   app "PromptShelf.app"
 
   zap trash: [

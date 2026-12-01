@@ -27,6 +27,7 @@ import type {
   SettingsView,
   Summary,
   SyncReport,
+  AppUpdate,
   Value,
 } from "./types";
 
@@ -117,6 +118,12 @@ export const api = {
   /** True when the sidebar shows the one-time star card. */
   starCard: () => call<boolean>("star_card"),
   answerStar: (answer: "star" | "not-now" | "never") => call<void>("answer_star", { answer }),
+  updateStatus: () => call<AppUpdate>("update_status"),
+  /** Checks now, also for a skipped version. */
+  checkUpdates: () => call<AppUpdate>("check_updates"),
+  /** Installs the downloaded update and restarts the app. */
+  installUpdate: () => call<void>("install_update"),
+  answerUpdate: (answer: "later" | "skip") => call<AppUpdate>("answer_update", { answer }),
 };
 
 /** Opens a web page in the system browser. */

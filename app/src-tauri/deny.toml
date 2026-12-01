@@ -23,6 +23,9 @@ exceptions = [
   # Build-time only, on Linux: tauri-plugin-deep-link → rust-ini →
   # const-random-macro. CC0 gives the code to the public domain.
   { crate = "tiny-keccak", allow = ["CC0-1.0"] },
+  # tauri-plugin-updater → reqwest → rustls-platform-verifier. Mozilla's root
+  # certificates as data, under a permissive data licence.
+  { crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
 ]
 
 [bans]

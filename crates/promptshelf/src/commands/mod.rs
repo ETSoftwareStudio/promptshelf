@@ -17,6 +17,7 @@ use crate::caller::Caller;
 use crate::output;
 use crate::{Cli, Command, FilterArgs, LibsCommand, exit};
 
+#[derive(Clone, Copy)]
 struct Ctx {
     json: bool,
     caller: Caller,
@@ -27,6 +28,16 @@ pub fn dispatch(cli: Cli) -> u8 {
         json: cli.json,
         caller: Caller::detect(cli.user_action),
     };
+    // `shelf mcp` speaks a protocol, and git runs the merge driver.
+    let notify = !matches!(cli.command, Some(Command::Mcp | Command::MergePins { .. }));
+    let code = run(ctx, cli);
+    if notify {
+        crate::update::notify(ctx.json, ctx.caller.agent);
+    }
+    code
+}
+
+fn run(ctx: Ctx, cli: Cli) -> u8 {
     let result = match cli.command {
         // At a terminal, `shelf` alone opens the terminal app.
         None if !ctx.json && !ctx.caller.agent && std::io::stderr().is_terminal() => {

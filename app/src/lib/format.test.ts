@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { libraryLabel, proposalLabel, shortDay, usedTimes } from "./format";
+import { ago, libraryLabel, proposalLabel, shortDay, usedTimes } from "./format";
 
 const today = new Date(Date.UTC(2026, 10, 9, 15));
 
@@ -38,4 +38,13 @@ test("proposalLabel", () => {
   expect(proposalLabel({ status: "changes-requested", number: 7, unsent: false }).tone).toBe(
     "warn",
   );
+});
+
+test("ago", () => {
+  const now = 1_800_000_000;
+  expect(ago(now - 5, now)).toBe("just now");
+  expect(ago(now + 30, now)).toBe("just now");
+  expect(ago(now - 60, now)).toBe("1 minute ago");
+  expect(ago(now - 3 * 3600 - 10, now)).toBe("3 hours ago");
+  expect(ago(now - 2 * 86_400, now)).toBe("2 days ago");
 });

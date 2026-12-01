@@ -9,6 +9,7 @@
   import type { Overview } from "../lib/types";
   import Icon from "./Icon.svelte";
   import StarCard from "./StarCard.svelte";
+  import UpdateCard from "./UpdateCard.svelte";
 
   let {
     overview,
@@ -35,6 +36,9 @@
     /** The last sync of a library failed or found a conflict. */
     onsyncproblem?: (library: string) => void;
   } = $props();
+
+  /** The update card shows; the star card waits. */
+  let updateShown = $state(false);
 
   const count = (kind: string) => overview.kinds.find((k) => k.kind === kind)?.count ?? 0;
   const inbox = $derived(count("draft") + overview.updates);
@@ -123,7 +127,8 @@
   {/if}
 
   <div class="bottom">
-    <StarCard />
+    <UpdateCard bind:shown={updateShown} />
+    {#if !updateShown}<StarCard />{/if}
   {#if problem && !syncing}
     <button class="sync bad" onclick={() => onsyncproblem?.(problem)} title="See what the sync found">
       <span class="dot bad"></span>

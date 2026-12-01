@@ -17,6 +17,8 @@ pub struct Settings {
     pub hotkey: String,
     /// The folder for `branch` and shell resolvers. Empty means the home folder.
     pub work_dir: String,
+    /// Look for a new version on start-up and every six hours.
+    pub check_updates: bool,
 }
 
 impl Default for Settings {
@@ -24,6 +26,7 @@ impl Default for Settings {
         Settings {
             hotkey: DEFAULT_HOTKEY.into(),
             work_dir: String::new(),
+            check_updates: true,
         }
     }
 }
@@ -71,6 +74,7 @@ mod tests {
         let s: Settings = toml::from_str("workDir = \"~/code\"\n").unwrap();
         assert_eq!(s.hotkey, DEFAULT_HOTKEY);
         assert!(s.cwd().ends_with("code"));
+        assert!(s.check_updates);
     }
 
     #[test]

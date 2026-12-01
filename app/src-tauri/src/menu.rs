@@ -3,8 +3,9 @@
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuBuilder, MenuEvent, MenuItemBuilder, MenuItemKind, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Runtime};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
+use crate::updates::{self, Phase, UpdateView};
 use crate::{about, windows};
 
 /// Menu item IDs. The UI gets the ones it handles as a "menu" event.
@@ -20,6 +21,9 @@ const QUIT: &str = "quit";
 const ABOUT: &str = "about";
 const GITHUB: &str = "github";
 const REPORT: &str = "report";
+/// Check for Updates…, or Restart to Update once an update is ready.
+const UPDATES: &str = "updates";
+const TRAY: &str = "main";
 
 pub fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let settings = MenuItemBuilder::with_id(SETTINGS, "Settings…")
@@ -27,6 +31,7 @@ pub fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .build(app)?;
     // Opens Settings → About, not the bare system dialog.
     let about = MenuItemBuilder::with_id(ABOUT, "About PromptShelf").build(app)?;
+    let check = MenuItemBuilder::with_id(UPDATES, CHECK_LABEL).build(app)?;
     let quit = MenuItemBuilder::with_id(QUIT, "Quit PromptShelf")
         .accelerator("CmdOrCtrl+Q")
         .build(app)?;
@@ -42,6 +47,7 @@ pub fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     if cfg!(target_os = "macos") {
         let app_sub = SubmenuBuilder::new(app, "PromptShelf")
             .item(&about)
+            .item(&check)
             .separator()
             .item(&settings)
             .separator()
@@ -100,7 +106,7 @@ pub fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&MenuItemBuilder::with_id(GITHUB, "PromptShelf on GitHub").build(app)?)
         .item(&MenuItemBuilder::with_id(REPORT, "Report a Problem…").build(app)?);
     if !cfg!(target_os = "macos") {
-        help = help.separator().item(&about);
+        help = help.separator().item(&check).item(&about);
     }
     menu.item(&file.build()?)
         .item(&edit)
@@ -109,6 +115,47 @@ pub fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&help.build()?)
         .build()
 }
+
+const CHECK_LABEL: &str = "Check for Updates…";
+
+/// The update item's name: Restart to Update once an update is ready.
+fn update_label(view: &UpdateView) -> String {
+    match (&view.phase, &view.version) {
+        (Phase::Ready, Some(v)) => format!("Restart to Update to {v}"),
+        _ => CHECK_LABEL.into(),
+    }
+}
+
+/// Renames the update item in the menu bar and the tray menu.
+pub fn set_update_label(app: &AppHandle, view: &UpdateView) {
+    let text = update_label(view);
+    let mut items = Vec::new();
+    if let Some(menu) = app.menu() {
+        items.extend(menu.items().unwrap_or_default());
+    }
+    while let Some(item) = items.pop() {
+        match item {
+            MenuItemKind::Submenu(sub) => items.extend(sub.items().unwrap_or_default()),
+            MenuItemKind::MenuItem(item) if item.id().as_ref() == UPDATES => {
+                let _ = item.set_text(&text);
+            }
+            _ => {}
+        }
+    }
+    if let Some(item) = app
+        .state::<TrayMenu>()
+        .0
+        .lock()
+        .expect("tray menu lock")
+        .as_ref()
+    {
+        let _ = item.set_text(&text);
+    }
+}
+
+/// The tray menu's update item, kept to rename it.
+#[derive(Default)]
+pub struct TrayMenu(pub std::sync::Mutex<Option<tauri::menu::MenuItem<tauri::Wry>>>);
 
 /// Names the View menu's sidebar item for what it does next.
 pub fn set_sidebar_label<R: Runtime>(app: &AppHandle<R>, shown: bool) -> tauri::Result<()> {
@@ -142,6 +189,16 @@ pub fn on_menu_event(app: &AppHandle, event: MenuEvent) {
         REPORT => {
             let _ = about::open(&about::issue_url());
         }
+        UPDATES => {
+            let ready = app.state::<updates::Updates>().view(true).phase == Phase::Ready;
+            if ready && updates::install(app).is_ok() {
+                return;
+            }
+            windows::show_settings(app);
+            let _ = app.emit_to(windows::SETTINGS, "settings-tab", "about");
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move { updates::check(&app, true).await });
+        }
         id @ (NEW_PROMPT | FIND | TOGGLE_SIDEBAR) => {
             windows::show_library(app);
             let _ = app.emit_to(windows::LIBRARY, "menu", id);
@@ -156,16 +213,19 @@ pub fn on_menu_event(app: &AppHandle, event: MenuEvent) {
 /// The tray icon. A left click opens the panel; the menu has the rest. Linux
 /// trays only show the menu, so the menu opens the panel too.
 pub fn tray(app: &AppHandle) -> tauri::Result<()> {
+    let check = MenuItemBuilder::with_id(UPDATES, CHECK_LABEL).build(app)?;
     let menu = MenuBuilder::new(app)
         .item(&MenuItemBuilder::with_id(PANEL, "Quick Panel").build(app)?)
         .item(&MenuItemBuilder::with_id(LIBRARY, "Open Library").build(app)?)
         .item(&MenuItemBuilder::with_id(SYNC, "Sync Now").build(app)?)
         .item(&MenuItemBuilder::with_id(SETTINGS, "Settings…").build(app)?)
+        .item(&check)
         .separator()
         .item(&MenuItemBuilder::with_id(QUIT, "Quit PromptShelf").build(app)?)
         .build()?;
+    *app.state::<TrayMenu>().0.lock().expect("tray menu lock") = Some(check);
     let icon = Image::from_bytes(include_bytes!("../icons/tray.png"))?;
-    TrayIconBuilder::with_id("main")
+    TrayIconBuilder::with_id(TRAY)
         .icon(icon)
         .icon_as_template(true)
         .tooltip("PromptShelf")

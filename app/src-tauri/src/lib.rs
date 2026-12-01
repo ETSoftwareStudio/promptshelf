@@ -13,6 +13,7 @@ pub mod service;
 pub mod settings;
 pub mod team;
 pub mod tips;
+pub mod updates;
 pub mod views;
 mod windows;
 pub mod writes;
@@ -53,6 +54,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // The library window opens at the size and place it had. Not its
         // visibility: closing it only hides it, and it must show at start.
         // The panel and Settings place themselves.
@@ -72,12 +74,15 @@ pub fn run() {
                 .build(),
         )
         .manage(AppState::new(settings.clone()))
+        .manage(updates::Updates::new())
+        .manage(menu::TrayMenu::default())
         .menu(menu::app_menu)
         .on_menu_event(menu::on_menu_event)
         .setup(move |app| {
             let handle = app.handle().clone();
             menu::tray(&handle)?;
             commands::listen(&handle);
+            updates::start(&handle);
             if let Err(e) = apply_hotkey(&handle, &settings.hotkey) {
                 let state = handle.state::<AppState>();
                 *state.hotkey_error.lock().expect("hotkey lock") = Some(e);
@@ -150,6 +155,10 @@ pub fn run() {
             commands::about,
             commands::star_card,
             commands::answer_star,
+            commands::update_status,
+            commands::check_updates,
+            commands::install_update,
+            commands::answer_update,
         ])
         .build(tauri::generate_context!())
         .expect("could not start PromptShelf");

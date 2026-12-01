@@ -246,6 +246,8 @@ export interface McpSetup {
 export interface Settings {
   hotkey: string;
   workDir: string;
+  /** Look for a new version on start-up and every six hours. */
+  checkUpdates: boolean;
 }
 
 export interface SettingsView {
@@ -299,4 +301,19 @@ export interface AboutView {
   os: string;
   arch: string;
   links: { repo: string; releases: string; issue: string; licence: string; site: string };
+}
+
+/** The state of the app's own update, from `src-tauri/src/updates.rs`. */
+export interface AppUpdate {
+  current: string;
+  phase: "idle" | "checking" | "latest" | "downloading" | "ready" | "failed";
+  /** The new version, while it downloads and when it is ready. */
+  version?: string | null;
+  notesUrl?: string | null;
+  error?: string | null;
+  /** True when the sidebar card asks: ready, not skipped, not put off. */
+  offer: boolean;
+  auto: boolean;
+  /** Unix seconds of the last check that got an answer. */
+  checkedAt?: number | null;
 }
