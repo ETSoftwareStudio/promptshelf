@@ -193,7 +193,11 @@ const NO_RESULT = new Set([
   "sidebar_shown",
 ]);
 
-let settings = { hotkey: "CommandOrControl+Shift+Space", workDir: "~/code/payments" };
+let settings = {
+  hotkey: "CommandOrControl+Shift+Space",
+  workDir: "~/code/payments",
+  checkUpdates: true,
+};
 
 export async function call(cmd: string, a: Record<string, unknown>): Promise<unknown> {
   const id = a.id as string;

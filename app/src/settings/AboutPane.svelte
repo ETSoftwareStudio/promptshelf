@@ -6,10 +6,15 @@
   import Icon, { type IconName } from "../components/Icon.svelte";
   import { api, errorText, openLink } from "../lib/api";
   import type { Toast } from "../lib/toast.svelte";
-  import type { AboutView } from "../lib/types";
+  import type { AboutView, SettingsView } from "../lib/types";
   import ThirdPartyList from "./ThirdPartyList.svelte";
+  import UpdatesGroup from "./UpdatesGroup.svelte";
 
-  let { toast }: { toast: Toast } = $props();
+  let {
+    toast,
+    settings = null,
+    onsettings = () => {},
+  }: { toast: Toast; settings?: SettingsView | null; onsettings?: (v: SettingsView) => void } = $props();
 
   let view = $state<AboutView | null>(null);
   /** Shows the third-party list in place of the pane. */
@@ -60,6 +65,8 @@
       Made by <button class="linkish" onclick={() => openLink(view!.links.site)}>ET Software Studio</button>
     </p>
   </div>
+
+  <UpdatesGroup {toast} {settings} {onsettings} />
 
   <div class="grp">
     {#each rows as row (row.label)}

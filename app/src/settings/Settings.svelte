@@ -36,7 +36,7 @@
   async function save(hotkey: string, dir: string) {
     if (!view) return;
     try {
-      view = await api.setSettings({ hotkey, workDir: dir });
+      view = await api.setSettings({ ...view.settings, hotkey, workDir: dir });
       error = null;
       toast.show("Saved.");
     } catch (e) {
@@ -145,7 +145,7 @@
     {:else if tab === "agents"}
       <AgentsPane {toast} />
     {:else if tab === "about"}
-      <AboutPane {toast} />
+      <AboutPane {toast} settings={view} onsettings={(v) => (view = v)} />
     {/if}
   </div>
 </div>
