@@ -73,7 +73,7 @@ jobs:
           - os: macos
             runs-on: macos-latest
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
-            args: --target universal-apple-darwin --bundles dmg
+            args: --target universal-apple-darwin --bundles app,dmg
           - os: windows
             runs-on: windows-latest
             rust-targets: ""
