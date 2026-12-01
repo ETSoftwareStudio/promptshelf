@@ -75,6 +75,7 @@ pub fn run() {
         )
         .manage(AppState::new(settings.clone()))
         .manage(updates::Updates::new())
+        .manage(menu::TrayMenu::default())
         .menu(menu::app_menu)
         .on_menu_event(menu::on_menu_event)
         .setup(move |app| {

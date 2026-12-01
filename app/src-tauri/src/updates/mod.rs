@@ -34,9 +34,10 @@ fn auto(app: &AppHandle) -> bool {
         .check_updates
 }
 
-/// Sends the current state to every window.
+/// Sends the current state to every window and names the menu items.
 fn publish(app: &AppHandle) {
     let view = app.state::<Updates>().view(auto(app));
+    crate::menu::set_update_label(app, &view);
     let _ = app.emit(EVENT, &view);
 }
 
