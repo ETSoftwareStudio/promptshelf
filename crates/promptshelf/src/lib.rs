@@ -7,6 +7,7 @@ mod mcp;
 mod output;
 mod skill;
 mod tui;
+mod update;
 
 use std::process::ExitCode;
 
